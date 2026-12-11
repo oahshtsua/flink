@@ -1,0 +1,48 @@
+# Minimal Flink 2.2.1 cluster that runs the stock image, with the planner jar
+# replaced by the one built from this checkout (bind-mounted, no image rebuild).
+name: flink-dev
+
+x-flink: &flink
+  image: flink:2.2.1-scala_2.12-java17
+  volumes:
+    - ${PLANNER_JAR:-../flink-table/flink-table-planner-loader/target/flink-table-planner-loader-2.2.1.jar}:/opt/flink/lib/flink-table-planner-loader-2.2.1.jar:ro
+    - ./sql:/opt/flink/sql:ro
+
+services:
+  jobmanager:
+    <<: *flink
+    command: jobmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: jobmanager
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: curl -sf http://localhost:8081/overview
+      interval: 5s
+
+  taskmanager:
+    <<: *flink
+    command: taskmanager
+    depends_on: [jobmanager]
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: jobmanager
+        taskmanager.numberOfTaskSlots: 4
+
+  sql-gateway:
+    <<: *flink
+    command: bin/sql-gateway.sh start-foreground -Dsql-gateway.endpoint.rest.address=0.0.0.0
+    depends_on:
+      jobmanager:
+        condition: service_healthy
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: jobmanager
+        rest.address: jobmanager
+        parallelism.default: 1
+    ports:
+      - "8083:8083"
+    healthcheck:
+      test: curl -sf http://localhost:8083/v1/info
+      interval: 5s
