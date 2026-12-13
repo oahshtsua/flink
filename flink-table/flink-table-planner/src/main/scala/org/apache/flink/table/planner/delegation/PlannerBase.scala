@@ -181,6 +181,7 @@ abstract class PlannerBase(
 
     val relNodes = modifyOperations.asScala.map(translateToRel)
     val optimizedRelNodes = optimize(relNodes)
+    optimizedRelNodes.foreach(root => SharingIdentifier.walk(root))
     val execGraph = translateToExecNodeGraph(optimizedRelNodes, isCompiled = false)
     val transformations = translateToPlan(execGraph)
     afterTranslation()
