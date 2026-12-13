@@ -31,3 +31,5 @@ sql:
 logs:
 	docker compose logs -f --no-log-prefix sql-gateway | \
 	  awk '/^[0-9]{4}-/ { show = /queryflow/ } show { print; fflush() }'
+
+dev: build reload demo logs
